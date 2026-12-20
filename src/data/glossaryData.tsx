@@ -391,6 +391,10 @@ const COMPILED_GLOSSARY = (() => {
   return { stemToTerm, combinedSource };
 })();
 
+const COMBINED_GLOSSARY_REGEX = COMPILED_GLOSSARY.combinedSource
+  ? new RegExp(COMPILED_GLOSSARY.combinedSource, 'gi')
+  : null;
+
 interface RichGlossaryTextProps {
   text: string;
   onSelectTerm: (term: GlossaryTerm) => void;
@@ -403,11 +407,12 @@ export const RichGlossaryText: React.FC<RichGlossaryTextProps> = ({
   accentHex = '#0F766E',
 }) => {
   const parts = useMemo(() => {
-    if (!text || !COMPILED_GLOSSARY.combinedSource) {
+    if (!text || !COMBINED_GLOSSARY_REGEX) {
       return [{ type: 'text' as const, value: text || '' }];
     }
 
-    const regex = new RegExp(COMPILED_GLOSSARY.combinedSource, 'gi');
+    const regex = COMBINED_GLOSSARY_REGEX;
+    regex.lastIndex = 0;
     const nodes: Array<
       | { type: 'text'; value: string }
       | { type: 'term'; value: string; termObj: GlossaryTerm }
@@ -437,6 +442,7 @@ export const RichGlossaryText: React.FC<RichGlossaryTextProps> = ({
     if (lastIndex < text.length) {
       nodes.push({ type: 'text', value: text.slice(lastIndex) });
     }
+    regex.lastIndex = 0;
 
     return nodes;
   }, [text]);

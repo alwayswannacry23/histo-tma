@@ -42,7 +42,7 @@ export const DIAGNOSTICS_CONFIG: DiagnosticMeta[] = [
     semester: '3 семестр · Зачёт',
     lessonLabel: 'Занятие 34',
     subtitle: 'ЖКТ, почка, половая, плацента',
-    expectedSlidesCount: 26,
+    expectedSlidesCount: 28,
     expectedEmCount: 23,
   },
 ];
@@ -130,6 +130,8 @@ export function getEmDiagnosticIds(em: any): DiagnosticId[] {
   }
   if (
     text.includes('гепатоцит') ||
+    text.includes('печен') ||
+    text.includes('купфер') ||
     text.includes('одонтобласт') ||
     text.includes('энамелобласт') ||
     text.includes('почк') ||

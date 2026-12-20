@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "deploy": "npm run build && gh-pages -d dist"
+    "deploy": "npm run build && gh-pages -d dist",
+    "audit": "node scripts/audit.mjs",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "framer-motion": "^14.14.0",

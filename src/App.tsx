@@ -41,7 +41,7 @@ import {
   getSlideDiagnosticIds,
   getEmDiagnosticIds,
 } from './data/curriculumConfig';
-import { THEORY_SECTIONS } from './data/theory';
+import { THEORY_SECTIONS, loadTheorySection, loadTheoryTopic } from './data/theory';
 import { SITUATIONAL_TASKS } from './data/situationalTasks';
 import { GoalHubView } from './components/GoalHubView';
 import { ExamSimulatorModal } from './components/ExamSimulatorModal';
@@ -130,6 +130,7 @@ export function App() {
   // Стек экранов Главной
   const [selectedSection, setSelectedSection] = useState<TheorySection | null>(null);
   const [activeLessonTopic, setActiveLessonTopic] = useState<TheoryTopic | null>(null);
+  const [loadedTopic, setLoadedTopic] = useState<TheoryTopic | null>(null);
 
   // Режим подготовки (diag_1..4 / exam)
   const [studyMode, setStudyMode] = useState<StudyMode | null>(() => {
@@ -184,6 +185,7 @@ export function App() {
   const [selectedTerm, setSelectedTerm] = useState<GlossaryTerm | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [activeMicroscopeSlide, setActiveMicroscopeSlide] = useState<HistSlide | null>(null);
+  const [microscopeDeck, setMicroscopeDeck] = useState<HistSlide[]>([]);
 
   const [quizState, setQuizState] = useState<{
     slides: HistSlide[];
@@ -356,6 +358,11 @@ export function App() {
     return EXAM_SLIDES;
   }, [activeDiagnosticId]);
 
+  const openMicroscope = (slide: HistSlide, deck?: HistSlide[]) => {
+    setMicroscopeDeck(deck && deck.length > 0 ? deck : visibleSlides);
+    setActiveMicroscopeSlide(slide);
+  };
+
   const visibleElectronograms = useMemo(() => {
     if (activeDiagnosticId) {
       return ELECTRONOGRAMS.filter((em) => getEmDiagnosticIds(em).includes(activeDiagnosticId));
@@ -395,6 +402,29 @@ export function App() {
     }
     return null;
   }, [activeLessonTopic, activeSectionObj]);
+
+  useEffect(() => {
+    if (!activeLessonTopic) {
+      setLoadedTopic(null);
+      return;
+    }
+    let cancelled = false;
+    loadTheoryTopic(activeLessonTopic)
+      .then((fullTopic) => {
+        if (!cancelled) setLoadedTopic(fullTopic);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadedTopic(activeLessonTopic);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeLessonTopic]);
+
+  useEffect(() => {
+    if (!selectedSection) return;
+    loadTheorySection(selectedSection.id).catch(() => {});
+  }, [selectedSection]);
 
   const activeLessonSlides = useMemo(() => {
     if (!activeLessonTopic?.relatedSlideIds) return [];
@@ -770,14 +800,14 @@ export function App() {
       >
         {/* ==================== ЭКРАН 3: ЧИТАЛКА КОНСПЕКТА ==================== */}
         <AnimatePresence>
-          {activeLessonTopic && (
+          {activeLessonTopic && loadedTopic && loadedTopic.id === activeLessonTopic.id && (
             <Suspense fallback={null}>
               <TheoryReaderView
-                topic={activeLessonTopic}
+                topic={loadedTopic}
                 sectionTitle={activeSectionObj?.title}
                 relatedSlides={activeLessonSlides}
                 nextTopic={nextLessonTopic}
-                isCompleted={completedTopicIds.includes(activeLessonTopic.id)}
+                isCompleted={completedTopicIds.includes(loadedTopic.id)}
                 onToggleCompleted={toggleTopicCompleted}
                 onSelectTerm={setSelectedTerm}
                 onOpenQuestion={(qNum) => {
@@ -787,7 +817,9 @@ export function App() {
                   const t = EXAM_TICKETS.find((tick) => tick.number === qNum);
                   if (t) setExpandedTicketId(t.id);
                 }}
-                onOpenSlide={(slide) => setActiveMicroscopeSlide(slide)}
+                onOpenSlide={(slide) =>
+                  openMicroscope(slide, activeLessonSlides.length > 1 ? activeLessonSlides : visibleSlides)
+                }
                 onOpenNextTopic={(next) => setActiveLessonTopic(next)}
                 onClose={() => setActiveLessonTopic(null)}
                 isDark={isDark}
@@ -811,7 +843,7 @@ export function App() {
             completedTopicIds={completedTopicIds}
             onBack={() => setSelectedSection(null)}
             onSelectTopic={(t) => setActiveLessonTopic(t)}
-            onSelectSlide={(s) => setActiveMicroscopeSlide(s)}
+            onSelectSlide={(s) => openMicroscope(s, getSectionSlides(selectedSection))}
             onSelectEm={(em) => {
               setExpandedEmId(em.id);
               setActiveTab('em');
@@ -967,16 +999,27 @@ export function App() {
                       <p className={`text-[13px] leading-relaxed ${ui.muted}`}>
                         Опознание срезов для {getModeLabel(studyMode)}: ткань, слои, окраска и главные признаки.
                       </p>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          startQuiz(shuffleArray(visibleSlides), `Слепые стёкла · ${getModeLabel(studyMode)}`)
-                        }
-                        style={{ backgroundColor: activeAccentHex, color: accentTextColor }}
-                        className="w-full h-11 rounded-xl font-medium text-[14px] transition-transform active:scale-[0.98]"
-                      >
-                        Начать тренировку
-                      </button>
+                      <div className="space-y-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            startQuiz(shuffleArray(visibleSlides), `Слепые стёкла · ${getModeLabel(studyMode)}`)
+                          }
+                          style={{ backgroundColor: activeAccentHex, color: accentTextColor }}
+                          className="w-full h-11 rounded-xl font-medium text-[14px] transition-transform active:scale-[0.98]"
+                        >
+                          Начать тренировку
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (visibleSlides.length > 0) openMicroscope(visibleSlides[0], visibleSlides);
+                          }}
+                          className={`w-full h-11 rounded-xl font-medium text-[13px] transition-transform active:scale-[0.98] ${ui.subCard}`}
+                        >
+                          Открыть колоду в микроскопе
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <div className={`rounded-2xl p-4 space-y-3 ${ui.card}`}>
@@ -1522,7 +1565,7 @@ export function App() {
                       type="button"
                       onClick={() => {
                         setIsSearchOpen(false);
-                        setActiveMicroscopeSlide(s);
+                        openMicroscope(s, visibleSlides);
                       }}
                       className={`w-full p-3 rounded-xl text-left flex items-center gap-3 ${ui.cardInteractive}`}
                     >
@@ -1612,7 +1655,7 @@ export function App() {
                   type="button"
                   onClick={() => {
                     setShowFavoritesSheet(false);
-                    setActiveMicroscopeSlide(s);
+                    openMicroscope(s, favoriteSlides.length > 1 ? favoriteSlides : visibleSlides);
                   }}
                   className={`w-full p-3 rounded-xl text-left flex items-center gap-3 ${ui.cardInteractive}`}
                 >
@@ -1798,7 +1841,7 @@ export function App() {
             questions={EXAM_TICKETS}
             tasks={SITUATIONAL_TASKS}
             electronograms={ELECTRONOGRAMS}
-            onOpenSlide={(s) => setActiveMicroscopeSlide(s)}
+            onOpenSlide={(s) => openMicroscope(s, visibleSlides)}
             onClose={() => setShowExamSimulator(false)}
             isDark={isDark}
             accentHex={activeAccentHex}
@@ -1962,6 +2005,8 @@ export function App() {
           <Suspense fallback={null}>
             <MicroscopeViewerModal
               slide={activeMicroscopeSlide}
+              slides={microscopeDeck}
+              onSelectSlide={(s) => setActiveMicroscopeSlide(s)}
               onClose={() => setActiveMicroscopeSlide(null)}
               onStartTest={(s) => {
                 setActiveMicroscopeSlide(null);

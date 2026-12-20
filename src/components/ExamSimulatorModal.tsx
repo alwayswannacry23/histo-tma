@@ -111,7 +111,7 @@ export const ExamSimulatorModal: React.FC<ExamSimulatorModalProps> = ({
             <X className="w-4 h-4" />
           </button>
           <div
-            className="flex items-center gap-2 px-3.5 py-1.5 rounded-full font-mono text-[13px] font-bold"
+            className="flex items-center gap-2 px-3.5 py-1.5 rounded-full font-mono text-[13px] font-semibold"
             style={{ backgroundColor: `${accentHex}1F`, color: accentHex }}
           >
             <Clock className="w-3.5 h-3.5" />
@@ -154,8 +154,8 @@ export const ExamSimulatorModal: React.FC<ExamSimulatorModalProps> = ({
             { key: 'q3', label: 'Вопрос 3 · Цитология / Эмбриология / Методы', item: ticket.q3 },
           ].map(({ key, label, item }) => (
             <div key={key} className={`rounded-[16px] p-3 space-y-2 ${isDark ? 'bg-white/[0.03]' : 'bg-zinc-50'}`}>
-              <div className={`text-[11px] font-bold ${muted}`}>{label}</div>
-              <div className="font-bold text-[13.5px] leading-snug">
+              <div className={`text-[11px] font-semibold ${muted}`}>{label}</div>
+              <div className="font-semibold text-[13.5px] leading-snug">
                 {item ? `№${item.number || ''} ${item.title || item.question}` : 'Вопрос не загружен'}
               </div>
               {item && (
@@ -163,7 +163,7 @@ export const ExamSimulatorModal: React.FC<ExamSimulatorModalProps> = ({
                   <button
                     type="button"
                     onClick={() => toggleReveal(key)}
-                    className="text-[12px] font-bold flex items-center gap-1"
+                    className="text-[12px] font-semibold flex items-center gap-1"
                     style={{ color: accentHex }}
                   >
                     <Eye className="w-3.5 h-3.5" />
@@ -191,7 +191,7 @@ export const ExamSimulatorModal: React.FC<ExamSimulatorModalProps> = ({
               <button
                 type="button"
                 onClick={() => toggleReveal('task')}
-                className="text-[12px] font-bold flex items-center gap-1"
+                className="text-[12px] font-semibold flex items-center gap-1"
                 style={{ color: accentHex }}
               >
                 <Eye className="w-3.5 h-3.5" />
@@ -237,14 +237,14 @@ export const ExamSimulatorModal: React.FC<ExamSimulatorModalProps> = ({
                     </button>
                   </div>
                   <div className="p-2.5 space-y-1.5">
-                    <div className="text-[11px] font-bold">Стекло #{idx + 1}</div>
+                    <div className="text-[11px] font-semibold">Стекло #{idx + 1}</div>
                     {revealed ? (
                       <div className="text-[11.5px] font-semibold leading-snug">{slide.title}</div>
                     ) : (
                       <button
                         type="button"
                         onClick={() => toggleReveal(sKey)}
-                        className="text-[11.5px] font-bold"
+                        className="text-[11.5px] font-semibold"
                         style={{ color: accentHex }}
                       >
                         Узнать название
@@ -258,14 +258,14 @@ export const ExamSimulatorModal: React.FC<ExamSimulatorModalProps> = ({
 
           {ticket.em && (
             <div className={`rounded-[16px] p-3 space-y-1.5 ${isDark ? 'bg-white/[0.03]' : 'bg-zinc-50'}`}>
-              <div className={`text-[11px] font-bold ${muted}`}>Электроннограмма</div>
-              <div className="font-bold text-[13.5px]">
+              <div className={`text-[11px] font-semibold ${muted}`}>Электроннограмма</div>
+              <div className="font-semibold text-[13.5px]">
                 {revealedKeys.em ? ticket.em.title : '«Немая» ЭМ — нажмите, чтобы проверить себя'}
               </div>
               <button
                 type="button"
                 onClick={() => toggleReveal('em')}
-                className="text-[12px] font-bold flex items-center gap-1"
+                className="text-[12px] font-semibold flex items-center gap-1"
                 style={{ color: accentHex }}
               >
                 <Eye className="w-3.5 h-3.5" />
@@ -284,7 +284,7 @@ export const ExamSimulatorModal: React.FC<ExamSimulatorModalProps> = ({
           type="button"
           onClick={regenerate}
           style={{ backgroundColor: accentHex, color: textOnAccent }}
-          className="w-full py-3.5 rounded-[18px] font-bold text-[14px] active:scale-[0.98] transition"
+          className="w-full py-3.5 rounded-[18px] font-semibold text-[14px] active:scale-[0.98] transition"
         >
           Вытянуть другой билет
         </button>

@@ -71,6 +71,8 @@ export interface SlideLayer {
   color: string;
   pin_x: number;
   pin_y: number;
+  /** Индекс среза в imageUrls (по умолчанию 0) */
+  imageIndex?: number;
   /** Опциональный полигон зоны в нормированных координатах 0..1000 */
   polygon?: [number, number][];
   /** Опциональный фокус камеры для автозума */
