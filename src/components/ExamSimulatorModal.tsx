@@ -257,18 +257,28 @@ export const ExamSimulatorModal: React.FC<ExamSimulatorModalProps> = ({
           </div>
 
           {ticket.em && (
-            <div className={`rounded-[16px] p-3 space-y-1.5 ${isDark ? 'bg-white/[0.03]' : 'bg-zinc-50'}`}>
-              <div className={`text-[11px] font-semibold ${muted}`}>Электроннограмма</div>
+            <div className={`rounded-[16px] p-3 space-y-2 ${isDark ? 'bg-white/[0.03]' : 'bg-zinc-50'}`}>
+              <div className={`text-[12px] font-medium ${muted}`}>Электроннограмма</div>
+              {ticket.em.imageUrl && (
+                <div className="rounded-xl overflow-hidden bg-[#FAF9F5] border border-black/[0.08] p-2">
+                  <img
+                    src={ticket.em.imageUrl}
+                    alt={revealedKeys.em ? ticket.em.title : 'Немая электроннограмма'}
+                    className="w-full max-h-56 object-contain select-none"
+                    loading="lazy"
+                  />
+                </div>
+              )}
               <div className="font-semibold text-[13.5px]">
                 {revealedKeys.em ? ticket.em.title : '«Немая» ЭМ — нажмите, чтобы проверить себя'}
               </div>
               <button
                 type="button"
                 onClick={() => toggleReveal('em')}
-                className="text-[12px] font-semibold flex items-center gap-1"
+                className="min-h-[44px] text-[13px] font-medium flex items-center gap-1.5"
                 style={{ color: accentHex }}
               >
-                <Eye className="w-3.5 h-3.5" />
+                <Eye className="w-4 h-4" strokeWidth={1.5} />
                 {revealedKeys.em ? 'Скрыть ответ' : 'Показать разбор ЭМ'}
               </button>
               {revealedKeys.em && (

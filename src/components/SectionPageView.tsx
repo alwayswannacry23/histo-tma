@@ -329,7 +329,13 @@ export const SectionPageView: React.FC<SectionPageViewProps> = ({
                 >
                   <div
                     className={`w-12 h-12 rounded-xl shrink-0 overflow-hidden flex items-center justify-center border ${
-                      isDark ? 'bg-black border-white/[0.06]' : 'bg-zinc-100 border-black/[0.05]'
+                      hasImg
+                        ? isDark
+                          ? 'bg-[#FAF9F5] border-white/[0.12]'
+                          : 'bg-[#FAF9F5] border-black/[0.08]'
+                        : isDark
+                        ? 'bg-black border-white/[0.06]'
+                        : 'bg-zinc-100 border-black/[0.05]'
                     }`}
                   >
                     {hasImg ? (
@@ -339,7 +345,7 @@ export const SectionPageView: React.FC<SectionPageViewProps> = ({
                         onError={() =>
                           setBrokenImages((prev) => ({ ...prev, [em.id]: true }))
                         }
-                        className="w-full h-full object-cover select-none"
+                        className="w-full h-full object-contain p-0.5 select-none"
                         loading="lazy"
                       />
                     ) : (

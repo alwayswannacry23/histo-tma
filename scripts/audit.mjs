@@ -211,13 +211,17 @@ if (dataLoadError) {
   // Electronograms
   const ems = data.RAW_ELECTRONOGRAMS || [];
   const emWithImg = ems.filter((e) => typeof e.imageUrl === 'string' && e.imageUrl.trim().length > 0);
+  const emBroken = emWithImg.filter((e) => !/^https?:\/\//i.test(e.imageUrl) && !resolvePublicFile(e.imageUrl));
+  const emWithCallouts = ems.filter((e) => Array.isArray(e.callouts) && e.callouts.length > 0);
   const emWithMarkup = ems.filter(
     (e) =>
       (Array.isArray(e.markers) && e.markers.length > 0) ||
+      (Array.isArray(e.callouts) && e.callouts.length > 0) ||
       (Array.isArray(e.layers) && e.layers.length > 0) ||
       (Array.isArray(e.pins) && e.pins.length > 0),
   );
-  lines.push(`- **ELECTRONOGRAMS:** ${ems.length} items, withImage=${emWithImg.length}, withMarkup=${emWithMarkup.length}`);
+  lines.push(`- **ELECTRONOGRAMS:** ${ems.length} items, withImage=${emWithImg.length}, brokenEm=${emBroken.length}, withCallouts=${emWithCallouts.length}, withMarkup=${emWithMarkup.length}`);
+  if (emBroken.length) lines.push(`  - **Broken EM IDs:** ${emBroken.map((e) => e.id).join(', ')}`);
 
   // Exam tickets & SDO
   const tickets = data.EXAM_QUESTIONS || [];

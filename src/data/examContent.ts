@@ -7,12 +7,17 @@ import { EXAM_QUESTIONS as RAW_EXAM_QUESTIONS } from './examQuestionsData';
 export interface ElectronogramItem {
   id: string;
   number: number;
+  d4Number?: number;
+  diagnosticIds?: (1 | 2 | 3 | 4)[];
   title: string;
   topic: string;
   imageUrl?: string;
   markers: string[];
+  callouts?: { label: string; text: string }[];
   description: string;
   keyFeature?: string;
+  examTrap?: string;
+  relatedSlideIds?: string[];
 }
 
 export interface ExamTicketItem {
@@ -27,11 +32,16 @@ export interface ExamTicketItem {
 export const ELECTRONOGRAMS: ElectronogramItem[] = RAW_ELECTRONOGRAMS.map((em) => ({
   id: em.id,
   number: em.number,
+  d4Number: em.d4Number,
+  diagnosticIds: em.diagnosticIds,
   title: em.title,
   topic: em.sectionName || 'Гистология',
-  imageUrl: (em as any).imageUrl,
+  imageUrl: em.imageUrl,
   markers: em.markers || [],
+  callouts: em.callouts,
   keyFeature: em.keyFeature,
+  examTrap: em.examTrap,
+  relatedSlideIds: em.relatedSlideIds,
   description: [
     em.description,
     em.functionText ? `Функции: ${em.functionText}` : null,

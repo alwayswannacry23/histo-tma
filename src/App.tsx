@@ -25,10 +25,12 @@ import {
   FileText,
   GraduationCap,
   HelpCircle,
+  EyeOff,
+  Cpu,
 } from 'lucide-react';
 import { EXAM_SLIDES, HistSlide } from './data/histoData';
 import { GLOSSARY_TERMS, GlossaryTerm, RichGlossaryText } from './data/glossaryData';
-import { ELECTRONOGRAMS, EXAM_TICKETS } from './data/examContent';
+import { ELECTRONOGRAMS, EXAM_TICKETS, ElectronogramItem } from './data/examContent';
 import {
   StudyMode,
   DiagnosticId,
@@ -52,6 +54,7 @@ import { IOS_SPRING } from './utils/motion';
 import { getReadableAccent, hexWithAlpha } from './utils/colorContrast';
 
 const MicroscopeViewerModal = React.lazy(() => import('./components/MicroscopeViewerModal'));
+const ElectronogramViewerModal = React.lazy(() => import('./components/ElectronogramViewerModal'));
 const TheoryReaderView = React.lazy(() =>
   import('./components/TheoryReaderView').then((mod) => ({ default: mod.TheoryReaderView }))
 );
@@ -151,6 +154,13 @@ export function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [expandedEmId, setExpandedEmId] = useState<string | null>(null);
+  const [emFilter, setEmFilter] = useState<'all' | 'withCard' | 'unmastered'>('all');
+  const [masteredEmIds, setMasteredEmIds] = useState<string[]>(() => readStoredIds('baza_em_mastered'));
+  const [activeEmModal, setActiveEmModal] = useState<{
+    em: ElectronogramItem;
+    deck: ElectronogramItem[];
+    blind: boolean;
+  } | null>(null);
   const [expandedTicketId, setExpandedTicketId] = useState<string | null>(null);
   const [ticketBlockFilter, setTicketBlockFilter] = useState<string>('Все');
 
@@ -306,6 +316,17 @@ export function App() {
     safeSetItem('baza_mistakes', JSON.stringify(mistakeIds));
   }, [mistakeIds]);
 
+  useEffect(() => {
+    safeSetItem('baza_em_mastered', JSON.stringify(masteredEmIds));
+  }, [masteredEmIds]);
+
+  const toggleMasteredEm = (id: string) => {
+    haptic('light');
+    setMasteredEmIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
   const isDiagnosticMode = studyMode !== 'exam' && studyMode !== null;
   const activeDiagnosticId = studyMode ? modeToDiagnosticId(studyMode) : null;
 
@@ -365,10 +386,31 @@ export function App() {
 
   const visibleElectronograms = useMemo(() => {
     if (activeDiagnosticId) {
-      return ELECTRONOGRAMS.filter((em) => getEmDiagnosticIds(em).includes(activeDiagnosticId));
+      const filtered = ELECTRONOGRAMS.filter((em) =>
+        getEmDiagnosticIds(em).includes(activeDiagnosticId)
+      );
+      if (activeDiagnosticId === 4) {
+        return [...filtered].sort((a, b) => (a.d4Number ?? 999) - (b.d4Number ?? 999));
+      }
+      return filtered;
     }
     return ELECTRONOGRAMS;
   }, [activeDiagnosticId]);
+
+  const filteredElectronograms = useMemo(() => {
+    if (emFilter === 'withCard') return visibleElectronograms.filter((em) => Boolean(em.imageUrl));
+    if (emFilter === 'unmastered') return visibleElectronograms.filter((em) => !masteredEmIds.includes(em.id));
+    return visibleElectronograms;
+  }, [visibleElectronograms, emFilter, masteredEmIds]);
+
+  const openEmViewer = (em: ElectronogramItem, deck?: ElectronogramItem[], blind = false) => {
+    haptic('light');
+    setActiveEmModal({
+      em,
+      deck: deck && deck.length > 0 ? deck : visibleElectronograms,
+      blind,
+    });
+  };
 
   const visibleTheorySections = useMemo(() => {
     if (activeDiagnosticId) {
@@ -516,6 +558,7 @@ export function App() {
       showExamSimulator ||
       isSearchOpen ||
       Boolean(activeMicroscopeSlide) ||
+      Boolean(activeEmModal) ||
       Boolean(quizState) ||
       Boolean(activeLessonTopic) ||
       Boolean(selectedSection) ||
@@ -561,6 +604,10 @@ export function App() {
         setActiveMicroscopeSlide(null);
         return;
       }
+      if (activeEmModal) {
+        setActiveEmModal(null);
+        return;
+      }
       if (quizState) {
         setQuizState(null);
         return;
@@ -596,6 +643,7 @@ export function App() {
     showExamSimulator,
     isSearchOpen,
     activeMicroscopeSlide,
+    activeEmModal,
     quizState,
     activeLessonTopic,
     selectedSection,
@@ -789,7 +837,14 @@ export function App() {
     );
   }
 
-  const hideDock = Boolean(activeLessonTopic || activeMicroscopeSlide || quizState || selectedSection || showTasksSheet);
+  const hideDock = Boolean(
+    activeLessonTopic ||
+      activeMicroscopeSlide ||
+      activeEmModal ||
+      quizState ||
+      selectedSection ||
+      showTasksSheet
+  );
   const selectedTermNote =
     selectedTerm?.examNote || (selectedTerm as { examTrap?: string } | null)?.examTrap;
 
@@ -845,9 +900,8 @@ export function App() {
             onSelectTopic={(t) => setActiveLessonTopic(t)}
             onSelectSlide={(s) => openMicroscope(s, getSectionSlides(selectedSection))}
             onSelectEm={(em) => {
-              setExpandedEmId(em.id);
-              setActiveTab('em');
               setSelectedSection(null);
+              openEmViewer(em, getSectionEms(selectedSection), false);
             }}
             onStartSectionQuiz={(secSlides) =>
               startQuiz(shuffleArray(secSlides), `Тест · ${selectedSection.title}`)
@@ -1120,55 +1174,186 @@ export function App() {
               {/* TAB 2: ЭМ-СХЕМЫ */}
               {activeTab === 'em' && (
                 <div className="space-y-4">
-                  <div className="pt-1">
+                  <div className="pt-1 space-y-1">
                     <h1 className="text-[22px] font-semibold tracking-tight leading-tight">
                       Электроннограммы
                     </h1>
-                    <p className={`text-[13px] ${ui.muted} mt-1`}>
+                    <p className={`text-[13px] tabular-nums ${ui.muted}`}>
                       {isDiagnosticMode
-                        ? `Схемы для ${getModeLabel(studyMode)}`
-                        : 'Ультраструктура клеток, барьеров и органелл'}
+                        ? `${getModeLabel(studyMode)}: ${pluralRu(visibleElectronograms.length, ['схема', 'схемы', 'схем'])}`
+                        : `${pluralRu(visibleElectronograms.length, ['схема', 'схемы', 'схем'])}`}
+                      {` · ${visibleElectronograms.filter((e) => Boolean(e.imageUrl)).length} с карточкой кафедры · ${visibleElectronograms.filter((e) => masteredEmIds.includes(e.id)).length} изучено`}
                     </p>
                   </div>
 
+                  {/* Кнопки быстрого прогона карточек */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cardsOnly = visibleElectronograms.filter((e) => Boolean(e.imageUrl));
+                        if (cardsOnly.length > 0) {
+                          const shuffled = shuffleArray(cardsOnly);
+                          openEmViewer(shuffled[0], shuffled, true);
+                        } else if (visibleElectronograms.length > 0) {
+                          openEmViewer(visibleElectronograms[0], visibleElectronograms, true);
+                        }
+                      }}
+                      style={{ backgroundColor: activeAccentHex, color: accentTextColor }}
+                      className="h-11 px-3 rounded-xl text-[13px] font-medium flex items-center justify-center gap-1.5 transition-transform active:scale-[0.98]"
+                    >
+                      <EyeOff className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                      <span className="truncate">Слепой тренажёр</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (visibleElectronograms.length > 0) {
+                          openEmViewer(visibleElectronograms[0], visibleElectronograms, false);
+                        }
+                      }}
+                      className={`h-11 px-3 rounded-xl text-[13px] font-medium flex items-center justify-center gap-1.5 transition-transform active:scale-[0.98] ${ui.cardInteractive}`}
+                    >
+                      <Layers className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+                      <span className="truncate">Листать все схемы</span>
+                    </button>
+                  </div>
+
+                  {/* Фильтры */}
+                  <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                    {[
+                      { id: 'all' as const, label: `Все (${visibleElectronograms.length})` },
+                      {
+                        id: 'withCard' as const,
+                        label: `С карточкой (${visibleElectronograms.filter((e) => Boolean(e.imageUrl)).length})`,
+                      },
+                      {
+                        id: 'unmastered' as const,
+                        label: `Не изучено (${visibleElectronograms.filter((e) => !masteredEmIds.includes(e.id)).length})`,
+                      },
+                    ].map((f) => {
+                      const isSelected = emFilter === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setEmFilter(f.id)}
+                          style={
+                            isSelected
+                              ? { backgroundColor: activeAccentHex, color: accentTextColor, borderColor: activeAccentHex }
+                              : undefined
+                          }
+                          className={`h-9 px-3 rounded-xl border text-[12px] font-medium tabular-nums whitespace-nowrap shrink-0 transition-colors ${
+                            isSelected ? '' : ui.card
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
                   <div className="space-y-2">
-                    {visibleElectronograms.map((em) => {
+                    {filteredElectronograms.map((em) => {
                       const isOpen = expandedEmId === em.id;
+                      const isMastered = masteredEmIds.includes(em.id);
+                      const d4Label = em.d4Number
+                        ? `Д4 №${Number.isInteger(em.d4Number) ? em.d4Number : String(em.d4Number).replace('.5', 'б')}`
+                        : null;
                       return (
                         <div key={em.id} className={`rounded-2xl overflow-hidden ${ui.card}`}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              haptic('light');
-                              setExpandedEmId(isOpen ? null : em.id);
-                            }}
-                            className="w-full p-4 flex items-center justify-between gap-3 text-left"
-                          >
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="flex items-center gap-2">
-                                <span
-                                  className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-md font-medium"
-                                  style={{ backgroundColor: accentSoftBg, color: readableAccent }}
-                                >
-                                  ЭМ №{em.number}
-                                </span>
-                                <span className={`text-[12px] truncate ${ui.subtle}`}>{em.topic}</span>
+                          <div className="p-3 flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => openEmViewer(em, filteredElectronograms, false)}
+                              aria-label={`Открыть ${em.title}`}
+                              className={`w-14 h-14 rounded-xl shrink-0 overflow-hidden flex items-center justify-center border transition-transform active:scale-95 ${
+                                em.imageUrl
+                                  ? 'bg-[#FAF9F5] border-black/[0.08]'
+                                  : isDark
+                                  ? 'bg-black border-white/[0.06]'
+                                  : 'bg-zinc-100 border-black/[0.05]'
+                              }`}
+                            >
+                              {em.imageUrl ? (
+                                <img
+                                  src={em.imageUrl}
+                                  alt={em.title}
+                                  className="w-full h-full object-contain p-0.5 select-none"
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <Cpu className="w-5 h-5 text-zinc-500" strokeWidth={1.5} />
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                haptic('light');
+                                setExpandedEmId(isOpen ? null : em.id);
+                              }}
+                              className="min-w-0 flex-1 flex items-center justify-between gap-2 text-left min-h-[44px]"
+                            >
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {d4Label && (
+                                    <span
+                                      className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-md font-medium"
+                                      style={{ backgroundColor: accentSoftBg, color: readableAccent }}
+                                    >
+                                      {d4Label}
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded-md font-medium ${
+                                      d4Label ? ui.subCard : ''
+                                    }`}
+                                    style={!d4Label ? { backgroundColor: accentSoftBg, color: readableAccent } : undefined}
+                                  >
+                                    ЭМ №{em.number}
+                                  </span>
+                                  {isMastered && (
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" strokeWidth={1.75} />
+                                  )}
+                                </div>
+                                <h2 className="font-semibold text-[14px] leading-snug">{em.title}</h2>
                               </div>
-                              <h2 className="font-semibold text-[14px] leading-snug">{em.title}</h2>
-                            </div>
-                            <ChevronDown className={`w-4 h-4 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""} ${ui.subtle}`} strokeWidth={1.5} />
-                          </button>
+                              <ChevronDown
+                                className={`w-4 h-4 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''} ${ui.subtle}`}
+                                strokeWidth={1.5}
+                              />
+                            </button>
+                          </div>
 
                           {isOpen && (
                             <div className={`px-4 pb-4 pt-3 space-y-3 border-t ${ui.border}`}>
                               {em.imageUrl && (
-                                <img
-                                  src={em.imageUrl}
-                                  alt={em.title}
-                                  className="w-full h-40 rounded-xl object-cover border border-white/10"
-                                  loading="lazy"
-                                />
+                                <button
+                                  type="button"
+                                  onClick={() => openEmViewer(em, filteredElectronograms, false)}
+                                  className="w-full rounded-xl overflow-hidden bg-[#FAF9F5] border border-black/[0.08] p-2 block"
+                                >
+                                  <img
+                                    src={em.imageUrl}
+                                    alt={em.title}
+                                    className="w-full max-h-72 object-contain select-none"
+                                    loading="lazy"
+                                  />
+                                </button>
                               )}
+
+                              <button
+                                type="button"
+                                onClick={() => openEmViewer(em, filteredElectronograms, false)}
+                                style={{ backgroundColor: activeAccentHex, color: accentTextColor }}
+                                className="w-full h-11 rounded-xl text-[13px] font-medium flex items-center justify-center gap-2 transition-transform active:scale-[0.98]"
+                              >
+                                <Layers className="w-4 h-4" strokeWidth={1.75} />
+                                <span>
+                                  {em.imageUrl ? 'Открыть с зумом и разбором цифр' : 'Открыть в тренажёре'}
+                                </span>
+                              </button>
 
                               {em.keyFeature && (
                                 <div
@@ -1184,6 +1369,47 @@ export function App() {
                                   </div>
                                   <p className={`text-[13px] leading-relaxed ${ui.muted}`}>
                                     {em.keyFeature}
+                                  </p>
+                                </div>
+                              )}
+
+                              {Array.isArray(em.callouts) && em.callouts.length > 0 && (
+                                <div className="space-y-1.5">
+                                  <div className="text-[12px] font-semibold">
+                                    Обозначения на схеме ({em.callouts.length})
+                                  </div>
+                                  {em.callouts.map((c, idx) => (
+                                    <div key={`${c.label}-${idx}`} className={`p-2.5 rounded-xl flex items-start gap-2 ${ui.subCard}`}>
+                                      <span
+                                        className="shrink-0 min-w-[26px] px-1.5 h-5 rounded font-mono text-[11px] font-medium tabular-nums flex items-center justify-center mt-0.5"
+                                        style={{ backgroundColor: accentSoftBg, color: readableAccent }}
+                                      >
+                                        {c.label}
+                                      </span>
+                                      <span className={`text-[12px] leading-snug ${ui.muted}`}>{c.text}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+
+                              {em.examTrap && (
+                                <div
+                                  className={`relative overflow-hidden p-3 pl-4 rounded-xl space-y-1 ${
+                                    isDark
+                                      ? 'bg-[#1D1810] border border-amber-500/25'
+                                      : 'bg-amber-50 border border-amber-300/70'
+                                  }`}
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute inset-y-0 left-0 w-[3px]"
+                                    style={{ backgroundColor: '#D97706' }}
+                                  />
+                                  <div className={`text-[12px] font-semibold ${isDark ? 'text-amber-300' : 'text-amber-800'}`}>
+                                    На чём ловят на зачёте
+                                  </div>
+                                  <p className={`text-[12px] leading-relaxed ${isDark ? 'text-amber-100/90' : 'text-amber-950'}`}>
+                                    {em.examTrap}
                                   </p>
                                 </div>
                               )}
@@ -1574,6 +1800,26 @@ export function App() {
                         <div className="font-medium text-[14px] truncate">{s.title}</div>
                         <div className={`text-[12px] font-mono tabular-nums ${ui.muted}`}>
                           №{s.examNumber} · {s.stain}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+
+                  {globalSearchResults.ems.map((em) => (
+                    <button
+                      key={em.id}
+                      type="button"
+                      onClick={() => {
+                        setIsSearchOpen(false);
+                        openEmViewer(em, visibleElectronograms, false);
+                      }}
+                      className={`w-full p-3 rounded-xl text-left flex items-center gap-3 ${ui.cardInteractive}`}
+                    >
+                      <Cpu className={`w-4 h-4 shrink-0 ${ui.subtle}`} strokeWidth={1.5} />
+                      <div className="min-w-0 flex-1">
+                        <div className="font-medium text-[14px] truncate">{em.title}</div>
+                        <div className={`text-[12px] font-mono tabular-nums ${ui.muted}`}>
+                          {em.d4Number ? `Д4 №${Number.isInteger(em.d4Number) ? em.d4Number : String(em.d4Number).replace('.5', 'б')} · ` : ''}ЭМ №{em.number}
                         </div>
                       </div>
                     </button>
@@ -2016,6 +2262,34 @@ export function App() {
               accentTextColor={accentTextColor}
               topInsetPx={topInsetPx}
               isDark={isDark}
+            />
+          </Suspense>
+        )}
+
+        {/* ==================== ПРОСМОТРЩИК ЭЛЕКТРОННОГРАММ ==================== */}
+        {activeEmModal && (
+          <Suspense fallback={null}>
+            <ElectronogramViewerModal
+              em={activeEmModal.em}
+              deck={activeEmModal.deck}
+              initialBlindMode={activeEmModal.blind}
+              masteredEmIds={masteredEmIds}
+              onToggleMastered={toggleMasteredEm}
+              onSelectEm={(nextEm) =>
+                setActiveEmModal((prev) => (prev ? { ...prev, em: nextEm } : null))
+              }
+              onOpenRelatedSlide={(slideId) => {
+                const slide = EXAM_SLIDES.find((s) => s.id === slideId);
+                if (slide) {
+                  setActiveEmModal(null);
+                  openMicroscope(slide, visibleSlides);
+                }
+              }}
+              onClose={() => setActiveEmModal(null)}
+              isDark={isDark}
+              accentHex={activeAccentHex}
+              textOnAccent={accentTextColor}
+              topInsetPx={topInsetPx}
             />
           </Suspense>
         )}

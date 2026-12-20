@@ -597,11 +597,17 @@ export const THEORY_SECTIONS_META: TheorySection[] = [
           "slide_71"
         ],
         "relatedEmIds": [
-          "em_11",
+          "em_53",
           "em_17",
-          "em_41",
+          "em_54",
+          "em_55",
+          "em_56",
+          "em_57",
           "em_43",
           "em_44",
+          "em_58",
+          "em_59",
+          "em_60",
           "em_45",
           "em_46"
         ],
@@ -628,8 +634,10 @@ export const THEORY_SECTIONS_META: TheorySection[] = [
           "slide_61"
         ],
         "relatedEmIds": [
-          "em_40",
+          "em_61",
           "em_42",
+          "em_62",
+          "em_63",
           "em_52"
         ],
         "blocks": []
@@ -661,8 +669,12 @@ export const THEORY_SECTIONS_META: TheorySection[] = [
           "slide_67"
         ],
         "relatedEmIds": [
+          "em_50",
           "em_49",
-          "em_50"
+          "em_64",
+          "em_65",
+          "em_66",
+          "em_51"
         ],
         "blocks": []
       }

@@ -97,7 +97,7 @@ export function getSlideDiagnosticIds(slide: any): DiagnosticId[] {
  * Определяет принадлежность электроннограммы к диагностикам №1–4.
  */
 export function getEmDiagnosticIds(em: any): DiagnosticId[] {
-  if (Array.isArray(em?.diagnosticIds) && em.diagnosticIds.length > 0) {
+  if (Array.isArray(em?.diagnosticIds)) {
     return em.diagnosticIds;
   }
   const text = `${em?.title || ''} ${em?.category || ''} ${em?.section || ''}`.toLowerCase();
@@ -110,7 +110,11 @@ export function getEmDiagnosticIds(em: any): DiagnosticId[] {
     text.includes('нейрон') ||
     text.includes('миелин') ||
     text.includes('гематоэнцефал') ||
-    text.includes('синапс')
+    text.includes('синапс') ||
+    text.includes('эпендим') ||
+    text.includes('микрогли') ||
+    text.includes('леммоцит') ||
+    text.includes('ранвье')
   ) {
     return [2];
   }
@@ -144,7 +148,7 @@ export function getEmDiagnosticIds(em: any): DiagnosticId[] {
     text.includes('спермат') ||
     text.includes('плацент') ||
     text.includes('кишк') ||
-    text.includes('желуд') ||
+    text.includes('желудка') ||
     text.includes('панкреа')
   ) {
     return [4];
