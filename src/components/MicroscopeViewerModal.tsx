@@ -17,6 +17,7 @@ import {
   ChevronRight,
   Crosshair,
   Play,
+  ExternalLink,
 } from 'lucide-react';
 import { HistSlide, SlideLayer } from '../data/histoData';
 import { getReadableAccent, hexWithAlpha } from '../utils/colorContrast';
@@ -106,6 +107,7 @@ export const MicroscopeViewerModal: React.FC<Props> = ({
   const [imageFailed, setImageFailed] = useState(false);
   const [sliderOpacity, setSliderOpacity] = useState(100);
   const [viewMode, setViewMode] = useState<'explore' | 'steps' | 'spotter'>('explore');
+  const [showVirtualSlide, setShowVirtualSlide] = useState(false);
   const [isBlindMode, setIsBlindMode] = useState(false);
   const [blindRevealed, setBlindRevealed] = useState(false);
 
@@ -179,8 +181,11 @@ export const MicroscopeViewerModal: React.FC<Props> = ({
     setSpotterDone(false);
     setBlindRevealed(false);
     setShowInfoSheet(false);
+    if (!slide.virtualSlideUrl) {
+      setShowVirtualSlide(false);
+    }
     transformRef.current?.resetTransform(0);
-  }, [slide.id]);
+  }, [slide.id, slide.virtualSlideUrl]);
 
   useEffect(() => {
     if (!hasDeck) return;
@@ -208,6 +213,8 @@ export const MicroscopeViewerModal: React.FC<Props> = ({
   }, [activeImageUrl]);
 
   const hasImage = Boolean(activeImageUrl && activeImageUrl.trim()) && !imageFailed;
+  const hasVirtualSlide = Boolean(slide.virtualSlideUrl && slide.virtualSlideUrl.trim());
+  const isVirtualActive = showVirtualSlide && hasVirtualSlide;
   const hideForBlind = isBlindMode && !blindRevealed;
 
   const exactVideoUrl = (slide.videoUrl || slide.youtubeTimestampUrl || '').trim();
@@ -436,28 +443,47 @@ export const MicroscopeViewerModal: React.FC<Props> = ({
       </div>
 
       {/* 2. Вынесенная полоса переключения срезов */}
-      {hasMultipleSlices && (
+      {(hasMultipleSlices || hasVirtualSlide) && (
         <div className="px-4 py-2 bg-[#0F0F12] border-b border-white/[0.06] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0 z-20">
-          {slide.imageUrls!.map((_, idx) => {
-            const active = activeSliceIndex === idx;
-            return (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => handleSliceChange(idx)}
-                className={`px-3 h-7 rounded-lg text-[12px] font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  active ? 'bg-white text-zinc-900' : 'bg-white/[0.06] text-zinc-400'
-                }`}
-              >
-                {slide.imageLabels?.[idx] || `Срез ${idx + 1}`}
-              </button>
-            );
-          })}
+          {hasImage &&
+            (slide.imageUrls && slide.imageUrls.length > 0 ? slide.imageUrls : [slide.imageUrl]).map((_, idx) => {
+              const active = !isVirtualActive && activeSliceIndex === idx;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    setShowVirtualSlide(false);
+                    handleSliceChange(idx);
+                  }}
+                  className={`px-3 h-7 rounded-lg text-[12px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    active ? 'bg-white text-zinc-900' : 'bg-white/[0.06] text-zinc-400'
+                  }`}
+                >
+                  {slide.imageLabels?.[idx] || `Срез ${idx + 1}`}
+                </button>
+              );
+            })}
+          {hasVirtualSlide && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                setShowVirtualSlide(true);
+              }}
+              className={`px-3 h-7 rounded-lg text-[12px] font-medium transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                isVirtualActive ? 'bg-white text-zinc-900' : 'bg-white/[0.08] text-zinc-200'
+              }`}
+            >
+              <Microscope className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
+              <span>Виртуальное стекло (ЯГМУ)</span>
+            </button>
+          )}
         </div>
       )}
 
       {/* 3. Панель разметки (?admin=1) */}
-      {isAdmin && hasImage && !hideForBlind && (
+      {isAdmin && hasImage && !hideForBlind && !isVirtualActive && (
         <div className="px-4 py-2 bg-[#131316] border-b border-white/[0.08] flex items-center justify-between gap-2 text-[12px] z-20 shrink-0">
           <div className="flex items-center gap-1.5">
             <button
@@ -510,7 +536,119 @@ export const MicroscopeViewerModal: React.FC<Props> = ({
       )}
 
       {/* 4. Основное поле */}
-      {!hasImage ? (
+      {isVirtualActive && slide.virtualSlideUrl ? (
+        <div className="flex-1 flex flex-col min-h-0">
+          <div className="relative flex-1 min-h-0 bg-white">
+            <iframe
+              key={slide.virtualSlideUrl}
+              src={slide.virtualSlideUrl}
+              title={hideForBlind ? 'Виртуальный микропрепарат' : slide.title}
+              className="w-full h-full border-0"
+              loading="lazy"
+              referrerPolicy="no-referrer"
+            />
+          </div>
+
+          <div className="bg-[#131316] border-t border-white/[0.08] px-4 pt-3 pb-7 space-y-2.5 z-20 shrink-0">
+            <div className="flex items-center justify-between gap-2 text-[12px]">
+              <span className="text-zinc-400 truncate min-w-0">
+                {slide.virtualSlideSource || 'Виртуальный атлас ЯГМУ (hist.yma.ac.ru)'}
+              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {!hideForBlind && (
+                  <button
+                    type="button"
+                    onClick={() => setShowInfoSheet(true)}
+                    className="h-8 px-2.5 rounded-lg bg-white/[0.06] border border-white/[0.08] text-zinc-200 font-medium flex items-center gap-1"
+                  >
+                    <Info className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
+                    <span>Разбор</span>
+                  </button>
+                )}
+                <a
+                  href={slide.virtualSlideUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-8 px-2.5 rounded-lg bg-white/[0.06] border border-white/[0.08] text-zinc-200 font-medium flex items-center gap-1"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
+                  <span>Открыть на сайте</span>
+                </a>
+              </div>
+            </div>
+
+            {hideForBlind ? (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setBlindRevealed(true);
+                  }}
+                  style={{ backgroundColor: accentHex, color: accentTextColor }}
+                  className="w-full h-11 rounded-xl font-medium text-[13px]"
+                >
+                  Показать ответ и метки
+                </button>
+                {hasDeck && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={goPrevSlide}
+                      className="h-11 rounded-xl bg-white/[0.06] border border-white/[0.08] text-zinc-200 text-[12px] font-medium flex items-center justify-center gap-1"
+                    >
+                      <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
+                      <span>Пред</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={goNextSlide}
+                      className="h-11 rounded-xl bg-white/[0.06] border border-white/[0.08] text-zinc-200 text-[12px] font-medium flex items-center justify-center gap-1"
+                    >
+                      <span>След</span>
+                      <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                {hasDeck && (
+                  <button
+                    type="button"
+                    onClick={goPrevSlide}
+                    className="h-11 px-2.5 rounded-xl bg-white/[0.06] border border-white/[0.08] text-zinc-200 text-[12px] font-medium flex items-center gap-1 shrink-0"
+                    aria-label="Предыдущий препарат"
+                  >
+                    <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
+                    <span>Пред</span>
+                  </button>
+                )}
+                <a
+                  href={videoHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-11 flex-1 min-w-0 px-3 rounded-xl bg-white/[0.06] border border-white/[0.08] text-zinc-200 text-[12px] font-medium flex items-center justify-center gap-1.5"
+                >
+                  <Play className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
+                  <span className="truncate">{videoLabel}</span>
+                </a>
+                {hasDeck && (
+                  <button
+                    type="button"
+                    onClick={goNextSlide}
+                    className="h-11 px-2.5 rounded-xl bg-white/[0.06] border border-white/[0.08] text-zinc-200 text-[12px] font-medium flex items-center gap-1 shrink-0"
+                    aria-label="Следующий препарат"
+                  >
+                    <span>След</span>
+                    <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : !hasImage ? (
         <div className="flex-1 flex flex-col min-h-0">
           <div className="flex-1 overflow-y-auto px-4 py-5">
             <div className="max-w-md mx-auto space-y-4">
